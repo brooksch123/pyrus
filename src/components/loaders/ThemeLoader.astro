@@ -1,0 +1,44 @@
+<script>
+  import IDBManager from "@components/ts/IDBManager";
+  import instantiatePyrus from "@components/ts/Pyrus";
+
+  await instantiatePyrus();
+
+  function switchTheme() {
+    const currentTheme = Pyrus.store.get("theme");
+    document.documentElement.setAttribute("data-theme", currentTheme.value!);
+  }
+
+  switchTheme();
+
+  document.addEventListener("astro:after-swap", switchTheme);
+
+  const idb = IDBManager.loadIDB("PyrusDB", 1);
+
+  idb.onsuccess = () => {
+    const store = IDBManager.GetStore("InstalledExtensions", "readonly");
+    store.getAll().onsuccess = (event) => {
+      const result = (event.target as IDBRequest).result;
+      if (result) {
+        result.forEach((extension: ExtThemeMetadata) => {
+          if (extension.type === "theme" && extension.themeName) {
+            // Load theme CSS
+            const decoder = new TextDecoder();
+            const style = decoder.decode(extension.scriptCopy!);
+
+            loadStyleFromString(style);
+
+            document.addEventListener("astro:after-swap", () => {
+              loadStyleFromString(style);
+            });
+          }
+        });
+      }
+    };
+  };
+  function loadStyleFromString(style: string) {
+    const styleEl = document.createElement("style");
+    styleEl.textContent = style;
+    document.head.appendChild(styleEl);
+  }
+</script>
